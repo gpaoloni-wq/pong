@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PONG NEON - Due Giocatori</title>
+    <!-- Font moderno stile arcade/tech -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-dark: #07090e;
+            --bg-panel: #101522;
+            --border-subtle: #1e293b;
+            --neon-cyan: #00f3ff;
+            --neon-pink: #ff007f;
+            --neon-white: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--neon-white);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(0, 243, 255, 0.04) 0%, transparent 45%),
+                radial-gradient(circle at 85% 50%, rgba(255, 0, 127, 0.04) 0%, transparent 45%);
+        }
+
+        /* Intestazione e Tabellone */
+        header {
+            width: 100%;
+            max-width: 960px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 1rem;
+            gap: 0.75rem;
+        }
+
+        .title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(1.5rem, 4vw, 2.2rem);
+            font-weight: 900;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            background: linear-gradient(90deg, var(--neon-cyan), #ffffff, var(--neon-pink));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 25px rgba(255, 255, 255, 0.15);
+        }
+
+        .scoreboard {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 650px;
+            background: var(--bg-panel);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            padding: 0.75rem 1.5rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .player-info {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.25rem;
+        }
+
+        .player-label {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+        }
+
+        .p1-color {
+            color: var(--neon-cyan);
+            text-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
+        }
+
+        .p2-color {
+            color: var(--neon-pink);
+            text-shadow: 0 0 10px rgba(255, 0, 127, 0.5);
+        }
+
+        .keys-hint {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            background: rgba(255, 255, 255, 0.05);
+            padding: 2px 8px;
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .scores-display {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(2rem, 5vw, 3rem);
+            font-weight: 900;
+        }
+
+        .score-divider {
+            color: var(--border-subtle);
+            font-size: 1.8rem;
+        }
+
+        /* Area di Gioco (Canvas Wrapper) */
+        .game-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 960px;
+            aspect-ratio: 16 / 9;
+            background-color: #05070b;
+            border-radius: 16px;
+            border: 2px solid var(--border-subtle);
+            box-shadow: 
+                0 0 40px rgba(0, 0, 0, 0.8),
+                inset 0 0 30px rgba(0, 243, 255, 0.03);
+            overflow: hidden;
+            touch-action: none; /* Previene scroll su touch durante il gioco */
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Overlay per Start, Pausa e Vittoria */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(7, 9, 14, 0.85);
+            backdrop-filter: blur(6px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 1.5rem;
+            z-index: 10;
+            transition: opacity 0.25s ease;
+        }
+
+        .overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .overlay h2 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(1.5rem, 4vw, 2.5rem);
+            font-weight: 900;
+            margin-bottom: 0.75rem;
+            letter-spacing: 0.1em;
+        }
+
+        .overlay p {
+            color: var(--text-muted);
+            max-width: 440px;
+            margin-bottom: 1.5rem;
+            font-size: 0.95rem;
+            line-height: 1.5;
+        }
+
+        /* Pulsanti stilizzati Arcade/Neon */
+        .btn {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+            font-size: 0.9rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            padding: 0.75rem 1.5rem;
+            border-radius: 12px;
+            border: 1px solid var(--border-subtle);
+            background: var(--bg-panel);
+            color: var(--neon-white);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            border-color: var(--neon-cyan);
+            box-shadow: 0 0 18px rgba(0, 243, 255, 0.25);
+        }
+
+        .btn:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, rgba(0, 243, 255, 0.18), rgba(255, 0, 127, 0.18));
+            border-color: var(--neon-cyan);
+            color: #ffffff;
+            padding: 0.9rem 2.2rem;
+            font-size: 1.05rem;
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.2);
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(135deg, rgba(0, 243, 255, 0.3), rgba(255, 0, 127, 0.3));
+            box-shadow: 0 0 28px rgba(0, 243, 255, 0.45);
+        }
+
+        /* Barra dei Controlli Esterni al Canvas */
+        .controls-bar {
+            width: 100%;
+            max-width: 960px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+            margin-top: 1.25rem;
+            padding: 0.75rem;
+            background: var(--bg-panel);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        select {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+            font-size: 0.85rem;
+            background-color: var(--bg-dark);
+            color: var(--neon-cyan);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 0.65rem 1rem;
+            cursor: pointer;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        select:hover, select:focus {
+            border-color: var(--neon-cyan);
+        }
+
+        .speed-indicator {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            padding: 0.5rem 0.9rem;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .speed-indicator span {
+            color: var(--neon-white);
+            font-weight: 700;
+        }
+
+        /* Suggerimento mobile */
+        .mobile-hint {
+            display: none;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            margin-top: 0.5rem;
+            text-align: center;
+        }
+
+        @media (max-width: 680px) {
+            .scoreboard {
+                padding: 0.6rem 1rem;
+            }
+            .keys-hint {
+                display: none;
+            }
+            .mobile-hint {
+                display: block;
+            }
+            .controls-bar {
+                gap: 0.65rem;
+            }
+            .btn {
+                padding: 0.65rem 1rem;
+                font-size: 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Intestazione e Tabellone Segnapunti -->
+    <header>
+        <h1 class="title">PONG NEON</h1>
+        <div class="scoreboard">
+            <div class="player-info">
+                <span class="player-label p1-color">GIOCATORE 1</span>
+                <span class="keys-hint">Tasti: <strong>W</strong> / <strong>S</strong></span>
+            </div>
+
+            <div class="scores-display">
+                <span id="score1" class="p1-color">0</span>
+                <span class="score-divider">:</span>
+                <span id="score2" class="p2-color">0</span>
+            </div>
+
+            <div class="player-info">
+                <span class="player-label p2-color">GIOCATORE 2</span>
+                <span class="keys-hint">Tasti: <strong>▲</strong> / <strong>▼</strong></span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Area di Gioco -->
+    <main class="game-wrapper" id="gameWrapper">
+        <canvas id="pongCanvas"></canvas>
+
+        <!-- Schermata Iniziale -->
+        <div id="startOverlay" class="overlay">
+            <h2>PRONTI ALLA SFIDA?</h2>
+            <p>
+                <strong>Giocatore 1</strong> usa <strong>W</strong> e <strong>S</strong>.<br>
+                <strong>Giocatore 2</strong> usa le frecce <strong>SU</strong> e <strong>GIÙ</strong>.<br>
+                La palla accelera ad ogni rimbalzo!
+            </p>
+            <button id="startBtn" class="btn btn-primary">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                Inizia Partita
+            </button>
+        </div>
+
+        <!-- Schermata di Pausa -->
+        <div id="pauseOverlay" class="overlay hidden">
+            <h2>GIOCO IN PAUSA</h2>
+            <p>Prendi fiato! Premi Riprendi o il tasto Spazio per continuare la partita.</p>
+            <button id="resumeOverlayBtn" class="btn btn-primary">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                Riprendi
+            </button>
+        </div>
+
+        <!-- Schermata di Vittoria -->
+        <div id="winOverlay" class="overlay hidden">
+            <h2 id="winnerTitle">VITTORIA!</h2>
+            <p id="finalScoreText">Punteggio finale: 10 - 7</p>
+            <button id="restartBtn" class="btn btn-primary">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                Gioca Ancora
+            </button>
+        </div>
+    </main>
+
+    <div class="mobile-hint">
+        Su touchscreen: trascina il dito sul lato sinistro o destro del campo per muovere le racchette.
+    </div>
+
+    <!-- Barra Controlli Esterna al Canvas -->
+    <section class="controls-bar" aria-label="Controlli di gioco">
+        <div class="control-group">
+            <label for="winScoreSelect">Punti per vincere:</label>
+            <select id="winScoreSelect">
+                <option value="5">5 Punti</option>
+                <option value="10" selected>10 Punti</option>
+                <option value="15">15 Punti</option>
+                <option value="21">21 Punti</option>
+            </select>
+        </div>
+
+        <button id="pauseBtn" class="btn" disabled>
+            <span id="pauseBtnIcon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+            </span>
+            <span id="pauseBtnText">Pausa</span>
+        </button>
+
+        <button id="soundBtn" class="btn" aria-pressed="true">
+            <span id="soundIcon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            </span>
+            <span id="soundBtnText">Audio: ON</span>
+        </button>
+
+        <button id="resetMatchBtn" class="btn" title="Azzera partita corrente">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            Azzera
+        </button>
+
+        <div class="speed-indicator">
+            Velocità Palla: <span id="speedDisplay">1.0x</span>
+        </div>
+    </section>
+
+    <script>
+        /**
+         * MOTORE AUDIO SINTETIZZATO (WEB AUDIO API)
+         * Genera effetti sonori arcade senza file esterni.
+         */
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        this.ctx = new AudioContext();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggle() {
+                this.enabled = !this.enabled;
+                if (this.enabled) {
+                    this.init();
+                    this.playTone(660, 'sine', 0.08, 0.15);
+                }
+                return this.enabled;
+            }
+
+            playTone(freq, type, duration, volume = 0.2, slideFreq = null) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    if (slideFreq) {
+                        osc.frequency.exponentialRampToValueAtTime(slideFreq, this.ctx.currentTime + duration);
+                    }
+
+                    gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (e) {
+                    console.warn('Errore riproduzione audio:', e);
+                }
+            }
+
+            // Suono colpo racchetta
+            playPaddleHit(speedMultiplier = 1) {
+                const pitch = Math.min(480 * speedMultiplier, 950);
+                this.playTone(pitch, 'square', 0.09, 0.16);
+            }
+
+            // Suono rimbalzo muro superiore/inferiore
+            playWallHit() {
+                this.playTone(260, 'triangle', 0.07, 0.15);
+            }
+
+            // Suono punto segnato
+            playScore() {
+                this.playTone(300, 'sawtooth', 0.28, 0.2, 110);
+            }
+
+            // Melodia vittoria
+            playWin() {
+                if (!this.enabled) return;
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // Do5, Mi5, Sol5, Do6
+                notes.forEach((freq, idx) => {
+                    setTimeout(() => {
+                        this.playTone(freq, 'square', 0.18, 0.18);
+                    }, idx * 120);
+                });
+            }
+        }
+
+        /**
+         * LOGICA PRINCIPALE DEL GIOCO PONG
+         */
+        (function () {
+            // Elementi DOM
+            const canvas = document.getElementById('pongCanvas');
+            const ctx = canvas.getContext('2d');
+            const wrapper = document.getElementById('gameWrapper');
+
+            const score1El = document.getElementById('score1');
+            const score2El = document.getElementById('score2');
+            const speedDisplayEl = document.getElementById('speedDisplay');
+
+            const startOverlay = document.getElementById('startOverlay');
+            const pauseOverlay = document.getElementById('pauseOverlay');
+            const winOverlay = document.getElementById('winOverlay');
+            const winnerTitle = document.getElementById('winnerTitle');
+            const finalScoreText = document.getElementById('finalScoreText');
+
+            const startBtn = document.getElementById('startBtn');
+            const resumeOverlayBtn = document.getElementById('resumeOverlayBtn');
+            const restartBtn = document.getElementById('restartBtn');
+            const pauseBtn = document.getElementById('pauseBtn');
+            const pauseBtnText = document.getElementById('pauseBtnText');
+            const pauseBtnIcon = document.getElementById('pauseBtnIcon');
+            const soundBtn = document.getElementById('soundBtn');
+            const soundBtnText = document.getElementById('soundBtnText');
+            const soundIcon = document.getElementById('soundIcon');
+            const resetMatchBtn = document.getElementById('resetMatchBtn');
+            const winScoreSelect = document.getElementById('winScoreSelect');
+
+            const sound = new SoundEngine();
+
+            // Dimensioni logiche interne (16:9 costante per fisica deterministica su ogni schermo)
+            const LOGICAL_WIDTH = 960;
+            const LOGICAL_HEIGHT = 540;
+
+            // Parametri di gioco
+            const PADDLE_WIDTH = 14;
+            const PADDLE_HEIGHT = 96;
+            const PADDLE_MARGIN = 26;
+            const PADDLE_SPEED = 480; // pixel al secondo
+
+            const BALL_RADIUS = 9;
+            const INITIAL_BALL_SPEED = 430; // pixel al secondo
+            const SPEED_INCREMENT = 28;     // aumento velocità ad ogni rimbalzo racchetta
+            const MAX_BALL_SPEED = 1150;
+
+            // Stato del gioco
+            let gameState = 'START'; // 'START', 'PLAYING', 'PAUSED', 'GAMEOVER'
+            let targetScore = parseInt(winScoreSelect.value, 10);
+            let score1 = 0;
+            let score2 = 0;
+            let lastTime = 0;
+            let serveDelayTimer = 0;
+
+            // Particelle effetto impatto
+            let particles = [];
+
+            // Entità
+            const player1 = {
+                x: PADDLE_MARGIN,
+                y: LOGICAL_HEIGHT / 2 - PADDLE_HEIGHT / 2,
+                width: PADDLE_WIDTH,
+                height: PADDLE_HEIGHT,
+                color: '#00f3ff',
+                dy: 0
+            };
+
+            const player2 = {
+                x: LOGICAL_WIDTH - PADDLE_MARGIN - PADDLE_WIDTH,
+                y: LOGICAL_HEIGHT / 2 - PADDLE_HEIGHT / 2,
+                width: PADDLE_WIDTH,
+                height: PADDLE_HEIGHT,
+                color: '#ff007f',
+                dy: 0
+            };
+
+            const ball = {
+                x: LOGICAL_WIDTH / 2,
+                y: LOGICAL_HEIGHT / 2,
+                radius: BALL_RADIUS,
+                speed: INITIAL_BALL_SPEED,
+                vx: 0,
+                vy: 0,
+                trail: []
+            };
+
+            // Stato tasti premuti
+            const keys = {
+                KeyW: false,
+                KeyS: false,
+                ArrowUp: false,
+                ArrowDown: false
+            };
+
+            /**
+             * Gestione ridimensionamento responsivo del Canvas
+             */
+            function resizeCanvas() {
+                const rect = wrapper.getBoundingClientRect();
+                const dpr = window.devicePixelRatio || 1;
+                canvas.width = rect.width * dpr;
+                canvas.height = rect.height * dpr;
+                ctx.setTransform(
+                    (rect.width / LOGICAL_WIDTH) * dpr,
+                    0,
+                    0,
+                    (rect.height / LOGICAL_HEIGHT) * dpr,
+                    0,
+                    0
+                );
+                draw();
+            }
+
+            window.addEventListener('resize', resizeCanvas);
+
+            /**
+             * Inizializza la palla al centro con direzione verso chi ha subito punto (o casuale)
+             */
+            function resetBall(direction = 0) {
+                ball.x = LOGICAL_WIDTH / 2;
+                ball.y = LOGICAL_HEIGHT / 2;
+                ball.speed = INITIAL_BALL_SPEED;
+                ball.trail = [];
+
+                const dirX = direction !== 0 ? direction : (Math.random() < 0.5 ? 1 : -1);
+                // Angolo iniziale compreso tra -30° e +30°
+                const angle = (Math.random() * (Math.PI / 3)) - (Math.PI / 6);
+
+                ball.vx = Math.cos(angle) * ball.speed * dirX;
+                ball.vy = Math.sin(angle) * ball.speed;
+
+                serveDelayTimer = 0.45; // Breve pausa prima del lancio
+                updateSpeedDisplay();
+            }
+
+            function updateSpeedDisplay() {
+                const multiplier = (ball.speed / INITIAL_BALL_SPEED).toFixed(1);
+                speedDisplayEl.textContent = `${multiplier}x`;
+            }
+
+            function updateScoreboard() {
+                score1El.textContent = score1;
+                score2El.textContent = score2;
+            }
+
+            /**
+             * Crea particelle luminose all'impatto
+             */
+            function spawnParticles(x, y, color, count = 14) {
+                for (let i = 0; i < count; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 60 + Math.random() * 220;
+                    particles.push({
+                        x,
+                        y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        life: 1.0,
+                        decay: 1.8 + Math.random() * 1.5,
+                        size: 2 + Math.random() * 3,
+                        color
+                    });
+                }
+            }
+
+            /**
+             * Avvia o riavvia una nuova partita
+             */
+            function startNewGame() {
+                sound.init();
+                score1 = 0;
+                score2 = 0;
+                targetScore = parseInt(winScoreSelect.value, 10);
+                updateScoreboard();
+
+                player1.y = LOGICAL_HEIGHT / 2 - PADDLE_HEIGHT / 2;
+                player2.y = LOGICAL_HEIGHT / 2 - PADDLE_HEIGHT / 2;
+                particles = [];
+
+                resetBall();
+                gameState = 'PLAYING';
+
+                startOverlay.classList.add('hidden');
+                pauseOverlay.classList.add('hidden');
+                winOverlay.classList.add('hidden');
+
+                pauseBtn.disabled = false;
+                updatePauseButtonUI();
+            }
+
+            /**
+             * Gestione Pausa / Ripresa
+             */
+            function togglePause() {
+                if (gameState === 'PLAYING') {
+                    gameState = 'PAUSED';
+                    pauseOverlay.classList.remove('hidden');
+                } else if (gameState === 'PAUSED') {
+                    gameState = 'PLAYING';
+                    pauseOverlay.classList.add('hidden');
+                    lastTime = performance.now();
+                }
+                updatePauseButtonUI();
+            }
+
+            function updatePauseButtonUI() {
+                if (gameState === 'PAUSED') {
+                    pauseBtnText.textContent = 'Riprendi';
+                    pauseBtnIcon.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+                } else {
+                    pauseBtnText.textContent = 'Pausa';
+                    pauseBtnIcon.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>';
+                }
+            }
+
+            /**
+             * Controlla se un giocatore ha raggiunto il punteggio di vittoria
+             */
+            function checkVictory() {
+                if (score1 >= targetScore || score2 >= targetScore) {
+                    gameState = 'GAMEOVER';
+                    pauseBtn.disabled = true;
+                    sound.playWin();
+
+                    const p1Won = score1 >= targetScore;
+                    winnerTitle.textContent = p1Won ? 'VINCE IL GIOCATORE 1!' : 'VINCE IL GIOCATORE 2!';
+                    winnerTitle.style.color = p1Won ? '#00f3ff' : '#ff007f';
+                    winnerTitle.style.textShadow = p1Won
+                        ? '0 0 20px rgba(0, 243, 255, 0.6)'
+                        : '0 0 20px rgba(255, 0, 127, 0.6)';
+
+                    finalScoreText.textContent = `Punteggio finale: ${score1} - ${score2}`;
+                    winOverlay.classList.remove('hidden');
+                    return true;
+                }
+                return false;
+            }
+
+            /**
+             * Aggiornamento logica fisica (Delta Time)
+             */
+            function update(dt) {
+                // Aggiorna particelle anche in pausa/gameover per fluidità visiva
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                    p.life -= p.decay * dt;
+                    if (p.life <= 0) {
+                        particles.splice(i, 1);
+                    }
+                }
+
+                if (gameState !== 'PLAYING') return;
+
+                // Movimento Giocatore 1 (W / S)
+                let p1Move = 0;
+                if (keys.KeyW) p1Move -= 1;
+                if (keys.KeyS) p1Move += 1;
+                player1.y += p1Move * PADDLE_SPEED * dt;
+                player1.y = Math.max(0, Math.min(LOGICAL_HEIGHT - player1.height, player1.y));
+
+                // Movimento Giocatore 2 (Frecce Su / Giù)
+                let p2Move = 0;
+                if (keys.ArrowUp) p2Move -= 1;
+                if (keys.ArrowDown) p2Move += 1;
+                player2.y += p2Move * PADDLE_SPEED * dt;
+                player2.y = Math.max(0, Math.min(LOGICAL_HEIGHT - player2.height, player2.y));
+
+                // Attesa servizio iniziale
+                if (serveDelayTimer > 0) {
+                    serveDelayTimer -= dt;
+                    return;
+                }
+
+                // Scia della palla
+                ball.trail.push({ x: ball.x, y: ball.y });
+                if (ball.trail.length > 10) {
+                    ball.trail.shift();
+                }
+
+                // Movimento palla
+                ball.x += ball.vx * dt;
+                ball.y += ball.vy * dt;
+
+                // Collisione muro superiore e inferiore
+                if (ball.y - ball.radius <= 0) {
+                    ball.y = ball.radius;
+                    ball.vy = Math.abs(ball.vy);
+                    sound.playWallHit();
+                    spawnParticles(ball.x, ball.y - ball.radius, '#ffffff', 6);
+                } else if (ball.y + ball.radius >= LOGICAL_HEIGHT) {
+                    ball.y = LOGICAL_HEIGHT - ball.radius;
+                    ball.vy = -Math.abs(ball.vy);
+                    sound.playWallHit();
+                    spawnParticles(ball.x, ball.y + ball.radius, '#ffffff', 6);
+                }
+
+                // Collisione con Giocatore 1 (Sinistra)
+                if (
+                    ball.vx < 0 &&
+                    ball.x - ball.radius <= player1.x + player1.width &&
+                    ball.x + ball.radius >= player1.x &&
+                    ball.y + ball.radius >= player1.y &&
+                    ball.y - ball.radius <= player1.y + player1.height
+                ) {
+                    handlePaddleBounce(player1, 1);
+                }
+
+                // Collisione con Giocatore 2 (Destra)
+                if (
+                    ball.vx > 0 &&
+                    ball.x + ball.radius >= player2.x &&
+                    ball.x - ball.radius <= player2.x + player2.width &&
+                    ball.y + ball.radius >= player2.y &&
+                    ball.y - ball.radius <= player2.y + player2.height
+                ) {
+                    handlePaddleBounce(player2, -1);
+                }
+
+                // Controllo Punto Segnato
+                if (ball.x + ball.radius < 0) {
+                    // Punto al Giocatore 2
+                    score2++;
+                    updateScoreboard();
+                    sound.playScore();
+                    spawnParticles(20, ball.y, player2.color, 25);
+                    if (!checkVictory()) {
+                        resetBall(-1);
+                    }
+                } else if (ball.x - ball.radius > LOGICAL_WIDTH) {
+                    // Punto al Giocatore 1
+                    score1++;
+                    updateScoreboard();
+                    sound.playScore();
+                    spawnParticles(LOGICAL_WIDTH - 20, ball.y, player1.color, 25);
+                    if (!checkVictory()) {
+                        resetBall(1);
+                    }
+                }
+            }
+
+            /**
+             * Calcola rimbalzo angolare e incremento velocità sulla racchetta
+             */
+            function handlePaddleBounce(paddle, directionX) {
+                // Posiziona la palla esattamente fuori dalla racchetta per evitare incastramenti
+                if (directionX === 1) {
+                    ball.x = paddle.x + paddle.width + ball.radius;
+                } else {
+                    ball.x = paddle.x - ball.radius;
+                }
+
+                // Punto di impatto normalizzato da -1 (alto) a +1 (basso)
+                const paddleCenter = paddle.y + paddle.height / 2;
+                const relativeIntersectY = (ball.y - paddleCenter) / (paddle.height / 2);
+                const clampedIntersect = Math.max(-1, Math.min(1, relativeIntersectY));
+
+                // Angolo massimo di deviazione: 55 gradi
+                const maxBounceAngle = (55 * Math.PI) / 180;
+                const bounceAngle = clampedIntersect * maxBounceAngle;
+
+                // Incremento graduale della velocità ad ogni rimbalzo
+                ball.speed = Math.min(MAX_BALL_SPEED, ball.speed + SPEED_INCREMENT);
+
+                ball.vx = Math.cos(bounceAngle) * ball.speed * directionX;
+                ball.vy = Math.sin(bounceAngle) * ball.speed;
+
+                updateSpeedDisplay();
+                sound.playPaddleHit(ball.speed / INITIAL_BALL_SPEED);
+                spawnParticles(ball.x, ball.y, paddle.color, 15);
+            }
+
+            /**
+             * Disegno grafico su Canvas
+             */
+            function draw() {
+                // Sfondo campo
+                ctx.fillStyle = '#05070b';
+                ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+                // Linea centrale tratteggiata neon
+                ctx.save();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+                ctx.lineWidth = 4;
+                ctx.setLineDash([16, 16]);
+                ctx.beginPath();
+                ctx.moveTo(LOGICAL_WIDTH / 2, 12);
+                ctx.lineTo(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT - 12);
+                ctx.stroke();
+
+                // Cerchio centrale decorativo
+                ctx.setLineDash([]);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2, 65, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+
+                // Disegna Racchetta 1 (Ciano Neon)
+                drawRoundedPaddle(player1);
+
+                // Disegna Racchetta 2 (Rosa/Magenta Neon)
+                drawRoundedPaddle(player2);
+
+                // Disegna Scia Palla
+                ball.trail.forEach((pos, index) => {
+                    const ratio = (index + 1) / ball.trail.length;
+                    ctx.beginPath();
+                    ctx.arc(pos.x, pos.y, ball.radius * ratio * 0.85, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(255, 255, 255, ${ratio * 0.22})`;
+                    ctx.fill();
+                });
+
+                // Disegna Palla
+                if (gameState !== 'GAMEOVER') {
+                    ctx.save();
+                    ctx.shadowColor = '#ffffff';
+                    ctx.shadowBlur = 16;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // Disegna Particelle
+                particles.forEach(p => {
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, p.life);
+                    ctx.fillStyle = p.color;
+                    ctx.shadowColor = p.color;
+                    ctx.shadowBlur = 8;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                });
+            }
+
+            function drawRoundedPaddle(paddle) {
+                ctx.save();
+                ctx.shadowColor = paddle.color;
+                ctx.shadowBlur = 18;
+                ctx.fillStyle = paddle.color;
+
+                const r = 7;
+                ctx.beginPath();
+                ctx.roundRect(paddle.x, paddle.y, paddle.width, paddle.height, r);
+                ctx.fill();
+
+                // Nucleo bianco interno per effetto tubo al neon
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+                ctx.beginPath();
+                ctx.roundRect(paddle.x + 4, paddle.y + 6, paddle.width - 8, paddle.height - 12, 3);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            /**
+             * Game Loop principale a 60+ FPS
+             */
+            function gameLoop(timestamp) {
+                if (!lastTime) lastTime = timestamp;
+                const dt = Math.min((timestamp - lastTime) / 1000, 0.05); // Cap dt per evitare salti
+                lastTime = timestamp;
+
+                update(dt);
+                draw();
+
+                requestAnimationFrame(gameLoop);
+            }
+
+            /**
+             * EVENTI TASTIERA
+             */
+            window.addEventListener('keydown', (e) => {
+                if (e.code in keys) {
+                    e.preventDefault();
+                    keys[e.code] = true;
+                }
+                // Tasto Spazio o P per mettere in pausa/riprendere
+                if (e.code === 'Space' || e.code === 'KeyP') {
+                    if (gameState === 'PLAYING' || gameState === 'PAUSED') {
+                        e.preventDefault();
+                        togglePause();
+                    }
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                if (e.code in keys) {
+                    keys[e.code] = false;
+                }
+            });
+
+            /**
+             * EVENTI TOUCH (Supporto Mobile/Tablet Multi-Touch)
+             */
+            function handleTouchMove(e) {
+                if (gameState !== 'PLAYING') return;
+                e.preventDefault();
+                const rect = canvas.getBoundingClientRect();
+
+                for (let i = 0; i < e.touches.length; i++) {
+                    const touch = e.touches[i];
+                    const relX = (touch.clientX - rect.left) / rect.width;
+                    const relY = ((touch.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT;
+
+                    if (relX < 0.5) {
+                        player1.y = Math.max(0, Math.min(LOGICAL_HEIGHT - player1.height, relY - player1.height / 2));
+                    } else {
+                        player2.y = Math.max(0, Math.min(LOGICAL_HEIGHT - player2.height, relY - player2.height / 2));
+                    }
+                }
+            }
+
+            canvas.addEventListener('touchstart', handleTouchMove, { passive: false });
+            canvas.addEventListener('touchmove', handleTouchMove, { passive: false });
+
+            /**
+             * EVENTI PULSANTI UI
+             */
+            startBtn.addEventListener('click', startNewGame);
+            restartBtn.addEventListener('click', startNewGame);
+            pauseBtn.addEventListener('click', togglePause);
+            resumeOverlayBtn.addEventListener('click', togglePause);
+
+            resetMatchBtn.addEventListener('click', () => {
+                startNewGame();
+            });
+
+            winScoreSelect.addEventListener('change', () => {
+                targetScore = parseInt(winScoreSelect.value, 10);
+                // Se un giocatore ha già raggiunto il nuovo punteggio selezionato durante la partita
+                if (gameState === 'PLAYING' || gameState === 'PAUSED') {
+                    checkVictory();
+                }
+            });
+
+            soundBtn.addEventListener('click', () => {
+                const isOn = sound.toggle();
+                soundBtn.setAttribute('aria-pressed', isOn);
+                soundBtnText.textContent = isOn ? 'Audio: ON' : 'Audio: OFF';
+                soundIcon.innerHTML = isOn
+                    ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>'
+                    : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+            });
+
+            // Inizializzazione al caricamento
+            window.onload = function () {
+                resizeCanvas();
+                requestAnimationFrame(gameLoop);
+            };
+        })();
+    </script>
+</body>
+</html>
